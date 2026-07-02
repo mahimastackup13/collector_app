@@ -4,7 +4,11 @@ import 'package:suchigo_collector/screens/login_screen.dart';
 import 'package:suchigo_collector/screens/register_screen.dart';
 import 'package:suchigo_collector/screens/splash_screen_auth.dart';
 import 'package:suchigo_collector/services/api_client.dart';
-// import 'package:provider/provider.dart';
+import 'package:provider/provider.dart';
+import 'package:suchigo_collector/provider/login_provider.dart';
+import 'package:suchigo_collector/provider/register_provider.dart';
+import 'package:suchigo_collector/provider/collector_provider.dart';
+import 'package:suchigo_collector/provider/waste_provider.dart';
 
 // import 'package:firebase_core/firebase_core.dart';
 // import 'package:suchigo_collector_app/Screens.dart/login_screen.dart';
@@ -20,7 +24,15 @@ Future<void> main() async {
   }
 
   runApp(
-    const SuchiGoCollectorApp(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => LoginProvider()),
+        ChangeNotifierProvider(create: (_) => RegisterProvider()),
+        ChangeNotifierProvider(create: (_) => CollectorProvider()),
+        ChangeNotifierProvider(create: (_) => WasteProvider()),
+      ],
+      child: const SuchiGoCollectorApp(),
+    ),
   );
 }
 

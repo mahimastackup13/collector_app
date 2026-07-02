@@ -4,8 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:suchigo_collector/model/order_model.dart';
 import 'package:suchigo_collector/screens/order_detail_screen.dart';
-// import 'package:suchigo_app/Screens.dart/order_detail_screen.dart';
-// import 'package:suchigo_app/model/order_model.dart';
+import 'package:suchigo_collector/screens/collector_screen.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -57,8 +56,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
       if (response.statusCode == 200) {
         final dynamic decoded = json.decode(response.body);
 
-        // Defensive: the API should return a List, but guard against a
-        // single-object response (e.g. if the backend ever changes shape).
         final List<dynamic> jsonList = decoded is List
             ? decoded
             : (decoded is Map && decoded['results'] is List)
@@ -137,146 +134,218 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // BACK BUTTON + TITLE
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 25, horizontal: 15),
-              color: Colors.black,
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: const Icon(
-                      Icons.arrow_back,
-                      size: 28,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    "Orders",
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-                ),
-                child: Column(
-                  children: [
-                    // Search Box
-                    Container(
-                      height: 52,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3F3F3),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.search, color: Colors.black54),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: searchCtrl,
-                              decoration: const InputDecoration(
-                                hintText:
-                                    "Search by name, ward, ID or phone...",
-                                border: InputBorder.none,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // UI State Management: Loading, Error, Empty, or List
-                    Expanded(
-                      child: isLoading
-                          ? const Center(
-                              child: CircularProgressIndicator(
-                                color: Colors.black,
-                              ),
-                            )
-                          : errorMessage.isNotEmpty
-                          ? Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    errorMessage,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(color: Colors.red),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  ElevatedButton(
-                                    onPressed: fetchOrders,
-                                    child: const Text("Retry"),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : _filteredOrders.isEmpty
-                          ? RefreshIndicator(
-                              onRefresh: fetchOrders,
-                              child: ListView(
-                                children: const [
-                                  SizedBox(height: 100),
-                                  Center(child: Text("No orders found")),
-                                ],
-                              ),
-                            )
-                          : RefreshIndicator(
-                              onRefresh: fetchOrders,
-                              child: ListView.builder(
-                                itemCount: _filteredOrders.length,
-                                itemBuilder: (context, index) {
-                                  final order = _filteredOrders[index];
-                                  return orderCard(
-                                    order: order,
-                                    onTapCard: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => OrderDetailScreen(
-                                            orderData: order,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    context: context,
-                                  );
-                                },
-                              ),
-                            ),
-                    ),
+      backgroundColor: const Color(0xFFFCFDFD),
+      body: Stack(
+        children: [
+          // Background Gradient
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFE8F5E9),
+                    Color(0xFFFCFDFD),
                   ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          // Decorative bubbles
+          Positioned(
+            top: -80,
+            right: -80,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFC8E6C9).withOpacity(0.4),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 120,
+            left: -120,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFE2F2DF).withOpacity(0.3),
+              ),
+            ),
+          ),
+
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header Bar
+                Padding(
+                  padding: const EdgeInsets.only(left: 12, right: 16, top: 12, bottom: 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1E713D)),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        "Active Orders",
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1E713D),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 16,
+                          offset: const Offset(0, -6),
+                        ),
+                      ],
+                      border: Border.all(
+                        color: const Color(0xFFE8F5E9),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        // Search Box
+                        Container(
+                          height: 52,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF4FBF4),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFFC8E6C9).withOpacity(0.5),
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.search_rounded, color: Colors.grey),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: searchCtrl,
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                                  decoration: const InputDecoration(
+                                    hintText: "Search by name, ward, ID or phone...",
+                                    hintStyle: TextStyle(color: Colors.grey),
+                                    border: InputBorder.none,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        
+                        const SizedBox(height: 20),
+
+                        // List area
+                        Expanded(
+                          child: isLoading
+                              ? const Center(
+                                  child: CircularProgressIndicator(
+                                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF1E713D)),
+                                  ),
+                                )
+                              : errorMessage.isNotEmpty
+                              ? Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        errorMessage,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      ElevatedButton.icon(
+                                        onPressed: fetchOrders,
+                                        icon: const Icon(Icons.refresh_rounded),
+                                        label: const Text("Retry"),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFF1E713D),
+                                          foregroundColor: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : _filteredOrders.isEmpty
+                              ? RefreshIndicator(
+                                  color: const Color(0xFF1E713D),
+                                  onRefresh: fetchOrders,
+                                  child: ListView(
+                                    physics: const AlwaysScrollableScrollPhysics(),
+                                    children: const [
+                                      SizedBox(height: 100),
+                                      Center(
+                                        child: Text(
+                                          "No orders found",
+                                          style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : RefreshIndicator(
+                                  color: const Color(0xFF1E713D),
+                                  onRefresh: fetchOrders,
+                                  child: ListView.builder(
+                                    physics: const BouncingScrollPhysics(),
+                                    itemCount: _filteredOrders.length,
+                                    itemBuilder: (context, index) {
+                                      final order = _filteredOrders[index];
+                                      return orderCard(
+                                        order: order,
+                                        onTapCard: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => OrderDetailScreen(
+                                                orderData: order,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        context: context,
+                                      );
+                                    },
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
+      bottomNavigationBar: _buildBottomNavBar(context),
     );
   }
 
-  // ORDER CARD — now driven entirely by the real OrderModel, no fake/placeholder fields
   Widget orderCard({
     required OrderModel order,
     required VoidCallback onTapCard,
@@ -286,109 +355,176 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ? order.fullAddress
         : 'No address provided';
 
-    return GestureDetector(
-      onTap: onTapCard,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 20),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: const [
-            BoxShadow(
-              blurRadius: 10,
-              spreadRadius: 2,
-              offset: Offset(0, 3),
-              color: Colors.black12,
-            ),
-          ],
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
+        border: Border.all(
+          color: const Color(0xFFF1F8F3),
+          width: 1.5,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              order.name,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            infoRow("ORD-${order.id}"),
-            infoRow(order.contactNumber),
-            infoRow("Ward: ${order.ward}"),
-            infoRow(addressPreview),
-            infoRow(
-              "Items: ${order.itemsDescription} • Bags: ${order.numberOfBags}",
-            ),
-            const SizedBox(height: 14),
-            Row(
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTapCard,
+          borderRadius: BorderRadius.circular(22),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                dateButton("Today"),
-                const SizedBox(width: 12),
-                blackIconButton(Icons.message_rounded, () {
-                  if (!order.hasValidPhone) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('No phone number provided')),
-                    );
-                    return;
-                  }
-                  safelyLaunchUrl(
-                    "https://wa.me/${_sanitizePhone(order.contactNumber)}",
-                    context,
-                  );
-                }),
-                const SizedBox(width: 12),
-                blackIconButton(Icons.location_pin, () {
-                  if (order.fullAddress.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('No address provided')),
-                    );
-                    return;
-                  }
-                  safelyLaunchUrl(
-                    "https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(order.fullAddress)}",
-                    context,
-                  );
-                }),
-                const SizedBox(width: 12),
-                blackIconButton(Icons.call, () {
-                  if (!order.hasValidPhone) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('No phone number provided')),
-                    );
-                    return;
-                  }
-                  safelyLaunchUrl("tel:${order.contactNumber}", context);
-                }),
+                // Top Header Row (Name + Order ID pill)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        order.name,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1A3D2A),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F5E9),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        "ORD-${order.id}",
+                        style: const TextStyle(
+                          color: Color(0xFF1E713D),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                
+                const SizedBox(height: 14),
+                
+                // Details Rows with Icons
+                _buildInfoDetail(Icons.phone_android_rounded, order.contactNumber),
+                _buildInfoDetail(Icons.grid_view_rounded, "Ward: ${order.ward}"),
+                _buildInfoDetail(Icons.map_outlined, addressPreview),
+                _buildInfoDetail(
+                  Icons.shopping_bag_outlined,
+                  "Items: ${order.itemsDescription}  •  Bags: ${order.numberOfBags}",
+                ),
+                
+                const SizedBox(height: 16),
+                const Divider(height: 1, thickness: 1, color: Color(0xFFF1F8F3)),
+                const SizedBox(height: 14),
+                
+                // Actions Toolbar
+                Row(
+                  children: [
+                    // Styled Date / Label pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F5E9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        "Today",
+                        style: TextStyle(
+                          color: Color(0xFF1E713D),
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    
+                    // Translucent circular glass buttons
+                    _buildGlassActionBtn(
+                      icon: Icons.message_rounded,
+                      color: Colors.green.shade600,
+                      onTap: () {
+                        if (!order.hasValidPhone) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('No phone number provided')),
+                          );
+                          return;
+                        }
+                        safelyLaunchUrl(
+                          "https://wa.me/${_sanitizePhone(order.contactNumber)}",
+                          context,
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 10),
+                    _buildGlassActionBtn(
+                      icon: Icons.location_pin,
+                      color: Colors.blue.shade600,
+                      onTap: () {
+                        if (order.fullAddress.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('No address provided')),
+                          );
+                          return;
+                        }
+                        safelyLaunchUrl(
+                          "https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(order.fullAddress)}",
+                          context,
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 10),
+                    _buildGlassActionBtn(
+                      icon: Icons.call,
+                      color: Colors.teal.shade600,
+                      onTap: () {
+                        if (!order.hasValidPhone) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('No phone number provided')),
+                          );
+                          return;
+                        }
+                        safelyLaunchUrl("tel:${order.contactNumber}", context);
+                      },
+                    ),
+                  ],
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  /// WhatsApp's wa.me links need digits only (no +, spaces, or dashes).
-  String _sanitizePhone(String phone) => phone.replaceAll(RegExp(r'[^\d]'), '');
-
-  Widget infoRow(String text) {
+  Widget _buildInfoDetail(IconData icon, String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 8.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            margin: const EdgeInsets.only(top: 5),
-            width: 10,
-            height: 10,
-            decoration: const BoxDecoration(
-              color: Color(0xFF4CAF50),
-              shape: BoxShape.circle,
-            ),
-          ),
+          Icon(icon, size: 16, color: Colors.grey.shade500),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Colors.grey.shade700,
+              ),
             ),
           ),
         ],
@@ -396,31 +532,95 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  Widget blackIconButton(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(12),
+  Widget _buildGlassActionBtn({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: color.withOpacity(0.08),
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: const BoxDecoration(shape: BoxShape.circle),
+          child: Icon(icon, color: color, size: 18),
         ),
-        child: Icon(icon, color: Colors.white, size: 26),
       ),
     );
   }
 
-  Widget dateButton(String date) {
+  String _sanitizePhone(String phone) => phone.replaceAll(RegExp(r'[^\d]'), '');
+
+  Widget _buildBottomNavBar(BuildContext context, {bool isHomeActive = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.black,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
-      child: Text(
-        date,
-        style: const TextStyle(color: Colors.white, fontSize: 15),
+      child: SafeArea(
+        top: false,
+        child: Container(
+          height: 60,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              GestureDetector(
+                onTap: () {
+                  if (!isHomeActive) {
+                    Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CollectorScreen()),
+                      (route) => false,
+                    );
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isHomeActive 
+                        ? const Color(0xFF1E713D).withOpacity(0.1) 
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.home_rounded,
+                        color: isHomeActive 
+                            ? const Color(0xFF1E713D) 
+                            : Colors.grey.shade500,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        "Home",
+                        style: TextStyle(
+                          color: isHomeActive 
+                              ? const Color(0xFF1E713D) 
+                              : Colors.grey.shade600,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

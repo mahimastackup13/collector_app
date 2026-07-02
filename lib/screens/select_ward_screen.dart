@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-
 import 'package:suchigo_collector/screens/order_screen.dart';
+import 'package:suchigo_collector/screens/collector_screen.dart';
 
 class SelectWardScreen extends StatefulWidget {
   const SelectWardScreen({super.key});
@@ -74,210 +74,497 @@ class _SelectWardScreenState extends State<SelectWardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 15),
-
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 25, horizontal: 15),
-              color: Colors.black,
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: const Icon(
-                      Icons.arrow_back,
-                      size: 28,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    "Select Ward",
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
-                ),
-                child: Column(
-                  children: [
-                    // SEARCH + ACCEPTED BUTTON
-                    Row(
-                      children: [
-                        /// Search Box
-                        Expanded(
-                          child: Container(
-                            height: 48,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3F3F3),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Center(
-                              child: TextField(
-                                controller: searchController,
-                                decoration: InputDecoration(
-                                  border: InputBorder.none,
-                                  hintText: "Search...",
-                                  suffixIcon: Icon(
-                                    Icons.location_on,
-                                    color: Colors.green[700],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(width: 10),
-
-                        /// ACCEPTED BUTTON (Clickable)
-                        GestureDetector(
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text("Accepted clicked")),
-                            );
-                          },
-                          child: Container(
-                            height: 48,
-                            padding: const EdgeInsets.symmetric(horizontal: 22),
-                            decoration: BoxDecoration(
-                              color: Color(0xFF4CAF50),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Center(
-                              child: Text(
-                                "Accepted",
-                                style: TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    /// GO TO ORDERS BUTTON (Clickable)
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const OrdersScreen(),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        width: double.infinity,
-                        height: 55,
-                        decoration: BoxDecoration(
-                          color: Color(0xFF4CAF50),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Center(
-                          child: Text(
-                            "Go to orders",
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    /// WARD LIST
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: filteredWards.length,
-                        itemBuilder: (context, i) {
-                          var w = filteredWards[i];
-                          return wardTile(index: i + 1, data: w);
-                        },
-                      ),
-                    ),
+      backgroundColor: const Color(0xFFFCFDFD),
+      body: Stack(
+        children: [
+          // Background Gradient
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFE8F5E9),
+                    Color(0xFFFCFDFD),
                   ],
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// WARD TILE (Clickable)
-  Widget wardTile({required int index, required Map data}) {
-    return InkWell(
-      onTap: () {
-        // TODO: Navigate to specific ward details
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const OrdersScreen()),
-        );
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Clicked ${data['name']}")));
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Colors.black12)),
-        ),
-        child: Row(
-          children: [
-            Text(
-              "$index.  ${data['name']}",
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          // Decorative background bubbles
+          Positioned(
+            top: -80,
+            right: -80,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFC8E6C9).withOpacity(0.4),
+              ),
             ),
-            const Spacer(),
+          ),
+          Positioned(
+            bottom: 120,
+            left: -120,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFE2F2DF).withOpacity(0.3),
+              ),
+            ),
+          ),
 
-            /// Red count
-            bubble(data["red"], Colors.red),
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Premium Header Bar
+                Padding(
+                  padding: const EdgeInsets.only(left: 12, right: 16, top: 12, bottom: 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1E713D)),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              "Select Ward",
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF1E713D),
+                              ),
+                            ),
+                            if (userLocation.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Row(
+                                children: [
+                                  const Icon(Icons.my_location_rounded, size: 12, color: Colors.grey),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      userLocation,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.grey.shade600,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
 
-            const SizedBox(width: 12),
+                const SizedBox(height: 10),
 
-            /// Black count
-            bubble(data["black"], Colors.black),
-          ],
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 16,
+                          offset: const Offset(0, -6),
+                        ),
+                      ],
+                      border: Border.all(
+                        color: const Color(0xFFE8F5E9),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        // SEARCH + ACCEPTED BUTTON ROW
+                        Row(
+                          children: [
+                            // Search Field
+                            Expanded(
+                              child: Container(
+                                height: 50,
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF4FBF4),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: const Color(0xFFC8E6C9).withOpacity(0.5),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: TextField(
+                                    controller: searchController,
+                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                                    decoration: InputDecoration(
+                                      border: InputBorder.none,
+                                      hintText: "Search ward name...",
+                                      hintStyle: TextStyle(color: Colors.grey.shade500),
+                                      prefixIcon: const Icon(Icons.search_rounded, color: Colors.grey),
+                                      prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 20),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(width: 10),
+
+                            // Accepted Button
+                            Material(
+                              color: const Color(0xFFE8F5E9),
+                              borderRadius: BorderRadius.circular(16),
+                              child: InkWell(
+                                onTap: () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text("Accepted filter applied"),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                },
+                                borderRadius: BorderRadius.circular(16),
+                                child: Container(
+                                  height: 50,
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: const Color(0xFFC8E6C9),
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: const Center(
+                                    child: Text(
+                                      "Accepted",
+                                      style: TextStyle(
+                                        color: Color(0xFF1E713D),
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 14),
+
+                        // GO TO ORDERS BUTTON
+                        Material(
+                          color: const Color(0xFF1E713D),
+                          borderRadius: BorderRadius.circular(16),
+                          elevation: 2,
+                          child: InkWell(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const OrdersScreen(),
+                                ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(16),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.assignment_outlined, color: Colors.white, size: 20),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    "Go to Orders List",
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // Section Title
+                        Row(
+                          children: [
+                            const Icon(Icons.map_rounded, size: 18, color: Colors.grey),
+                            const SizedBox(width: 8),
+                            Text(
+                              "Available Wards (${filteredWards.length})",
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        // WARD LIST
+                        Expanded(
+                          child: ListView.builder(
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: filteredWards.length,
+                            itemBuilder: (context, i) {
+                              var w = filteredWards[i];
+                              return wardTile(index: i + 1, data: w);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: _buildBottomNavBar(context),
+    );
+  }
+
+  Widget wardTile({required int index, required Map data}) {
+    final int pending = data["red"] ?? 0;
+    final int completed = data["black"] ?? 0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFF1F8F3),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.015),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const OrdersScreen()),
+            );
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text("Ward '${data['name']}' selected"),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            );
+          },
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                // Stylized Index Circle
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFE8F5E9),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      "$index",
+                      style: const TextStyle(
+                        color: Color(0xFF1E713D),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                
+                // Ward Name and Status Chips below it
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        data['name'].toString().toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1A3D2A),
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          _buildStatusChip(
+                            label: "$pending Pending",
+                            icon: Icons.error_outline_rounded,
+                            backgroundColor: pending > 0 
+                                ? const Color(0xFFFFEBEE) 
+                                : const Color(0xFFF5F5F5),
+                            textColor: pending > 0 
+                                ? const Color(0xFFC62828) 
+                                : Colors.grey.shade500,
+                          ),
+                          const SizedBox(width: 8),
+                          _buildStatusChip(
+                            label: "$completed Taken",
+                            icon: Icons.check_circle_outline_rounded,
+                            backgroundColor: completed > 0 
+                                ? const Color(0xFFE8F5E9) 
+                                : const Color(0xFFF5F5F5),
+                            textColor: completed > 0 
+                                ? const Color(0xFF2E7D32) 
+                                : Colors.grey.shade500,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward_ios_rounded, color: Colors.grey, size: 14),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  /// BUBBLE COUNTER UI
-  Widget bubble(int count, Color color) {
+  Widget _buildStatusChip({
+    required String label,
+    required IconData icon,
+    required Color backgroundColor,
+    required Color textColor,
+  }) {
     return Container(
-      width: 38,
-      height: 38,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      child: Center(
-        child: Text(
-          "$count",
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: textColor),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: textColor,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomNavBar(BuildContext context, {bool isHomeActive = false}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Container(
+          height: 60,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              GestureDetector(
+                onTap: () {
+                  if (!isHomeActive) {
+                    Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CollectorScreen()),
+                      (route) => false,
+                    );
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isHomeActive 
+                        ? const Color(0xFF1E713D).withOpacity(0.1) 
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.home_rounded,
+                        color: isHomeActive 
+                            ? const Color(0xFF1E713D) 
+                            : Colors.grey.shade500,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        "Home",
+                        style: TextStyle(
+                          color: isHomeActive 
+                              ? const Color(0xFF1E713D) 
+                              : Colors.grey.shade600,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
