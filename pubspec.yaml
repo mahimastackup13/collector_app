@@ -1,0 +1,68 @@
+name: suchigo_collector
+description: "A new Flutter project."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  lottie: ^3.3.1
+  google_fonts: ^6.2.1
+  gap: ^3.0.1
+  percent_indicator: ^4.2.5
+  material_symbols_icons: ^4.2874.0
+  intl: ^0.20.2
+
+  firebase_core: ^3.0.0
+  firebase_auth: ^5.0.0
+
+  sqflite: ^2.4.2
+  shared_preferences: ^2.2.3
+  flutter_secure_storage: ^9.2.1
+
+  provider: ^6.1.5
+  url_launcher: ^6.3.2
+  http: ^1.1.0
+  dio: ^5.4.3+1
+
+  path_provider: ^2.1.5
+  geolocator: ^14.0.2
+  geocoding: ^3.0.0
+  flutter_launcher_icons: ^0.14.4
+  cloud_functions: ^5.6.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icons/suchigologo.png"
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/logo.png
+    - assets/images/earth.png
+    - assets/images/Tree.png
+    - assets/images/signin.png
+    - assets/images/login.png
+    - assets/images/Qrcodes.png
+    - assets/images/background.jpg
+    - assets/images/tree (2).png
+    - assets/images/waste.png
+    
+  
+
+    - assets/icons/fb.png
+    - assets/icons/suchigologo.png
