@@ -2,8 +2,10 @@
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:suchigo_collector/services/api_client.dart';
 import 'package:suchigo_collector/services/secure_storage_serive.dart';
+import 'package:suchigo_collector/provider/collector_provider.dart';
 
 class LoginProvider extends ChangeNotifier {
   static const String _loginPath = 'login/';
@@ -110,6 +112,9 @@ class LoginProvider extends ChangeNotifier {
   Future<void> logout(BuildContext context) async {
     await SecureStorageService.clearAll();
     if (!context.mounted) return;
+    try {
+      Provider.of<CollectorProvider>(context, listen: false).clearData();
+    } catch (_) {}
     Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
   }
 }

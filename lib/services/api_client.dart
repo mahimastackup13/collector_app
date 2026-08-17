@@ -26,7 +26,7 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 class ApiClient {
   static final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: 'https://suchigoapis.pythonanywhere.com/api/',
+      baseUrl: 'https://suchigo.pythonanywhere.com/api/',
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 10),
     ),
@@ -52,26 +52,30 @@ class ApiClient {
 
             return handler.next(options);
           },
+          onResponse: (response, handler) {
+            debugPrint(
+              '[ApiClient] SUCCESS ${response.requestOptions.method} '
+              '${response.requestOptions.path} -> status=${response.statusCode} '
+              'body=${response.data}',
+            );
+            return handler.next(response);
+          },
           onError: (DioException e, handler) async {
             final statusCode = e.response?.statusCode;
 
-            if (kDebugMode) {
-              debugPrint(
-                '[ApiClient] ERROR ${e.requestOptions.method} '
-                '${e.requestOptions.path} -> status=$statusCode '
-                'body=${e.response?.data}',
-              );
-            }
+            debugPrint(
+              '[ApiClient] ERROR ${e.requestOptions.method} '
+              '${e.requestOptions.path} -> status=$statusCode '
+              'body=${e.response?.data}',
+            );
 
             final skipRedirect =
                 e.requestOptions.extra['skipAuthRedirect'] == true;
 
             if (statusCode == 401 && !skipRedirect) {
-              if (kDebugMode) {
-                debugPrint(
-                  '[ApiClient] 401 with no skip flag — clearing session and redirecting to /login',
-                );
-              }
+              debugPrint(
+                '[ApiClient] 401 with no skip flag — clearing session and redirecting to /login',
+              );
               await SecureStorageService.clearAll();
 
               if (navigatorKey.currentState != null) {
@@ -81,11 +85,9 @@ class ApiClient {
                 );
               }
             } else if (statusCode == 401 && skipRedirect) {
-              if (kDebugMode) {
-                debugPrint(
-                  '[ApiClient] 401 with skipAuthRedirect=true — NOT redirecting, letting caller handle it',
-                );
-              }
+              debugPrint(
+                '[ApiClient] 401 with skipAuthRedirect=true — NOT redirecting, letting caller handle it',
+              );
             }
 
             return handler.next(e);

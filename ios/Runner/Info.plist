@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>This app needs access to location when open to help locate pickups.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>This app needs access to location always to help locate pickups.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>This app needs access to location to help locate pickups.</string>
 </dict>
 </plist>

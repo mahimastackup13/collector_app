@@ -1,5 +1,6 @@
 class OrderModel {
   final int id;
+  final int? pickupId;
   final String name;
   final String contactNumber;
   final String email;
@@ -13,9 +14,11 @@ class OrderModel {
   final String ward;
   final String localBody;
   final int numberOfBags;
+  final String status;
 
   OrderModel({
     required this.id,
+    this.pickupId,
     required this.name,
     required this.contactNumber,
     required this.email,
@@ -29,6 +32,7 @@ class OrderModel {
     required this.ward,
     required this.localBody,
     required this.numberOfBags,
+    required this.status,
   });
 
   // --- Defensive helpers ---
@@ -43,6 +47,14 @@ class OrderModel {
     return fallback;
   }
 
+  static int? _toNullableInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
   static String _toStr(dynamic value, [String fallback = 'N/A']) {
     if (value == null) return fallback;
     final s = value.toString().trim();
@@ -52,6 +64,7 @@ class OrderModel {
   factory OrderModel.fromJson(Map<String, dynamic> json) {
     return OrderModel(
       id: _toInt(json['id']),
+      pickupId: _toNullableInt(json['pickup_id']),
       name: _toStr(json['name'], 'Unknown'),
       contactNumber: _toStr(json['contact_number'], 'N/A'),
       email: _toStr(json['email'], 'N/A'),
@@ -68,6 +81,7 @@ class OrderModel {
       ward: _toStr(json['ward'], 'Unknown'),
       localBody: _toStr(json['local_body'], ''),
       numberOfBags: _toInt(json['number_of_bags'], 0),
+      status: _toStr(json['status'], 'pending'),
     );
   }
 

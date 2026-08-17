@@ -376,14 +376,13 @@
 //   }
 // }
 
-
-
-
 import 'package:flutter/material.dart';
 import 'package:suchigo_collector/model/order_model.dart';
 import 'package:suchigo_collector/screens/collector_screen.dart';
 import 'package:suchigo_collector/screens/waste_screen.dart';
+import 'package:suchigo_collector/screens/navigation_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:suchigo_collector/services/api_client.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   final OrderModel orderData;
@@ -396,6 +395,22 @@ class OrderDetailScreen extends StatefulWidget {
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   int buttonState = 0;
+  bool isUpdatingStatus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final status = widget.orderData.status.toLowerCase();
+    if (status == 'accepted') {
+      buttonState = 1;
+    } else if (status == 'travelling' || status == 'started') {
+      buttonState = 1;
+    } else if (status == 'reached') {
+      buttonState = 2;
+    } else {
+      buttonState = 0;
+    }
+  }
 
   String getButtonText() {
     if (buttonState == 0) return "Accept Order";
@@ -427,17 +442,61 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return "Reached location";
   }
 
-  void handleButtonTap() {
+  void handleButtonTap() async {
     if (buttonState == 2) {
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => const WasteScreen()),
+        MaterialPageRoute(
+          builder: (context) => WasteScreen(orderData: widget.orderData),
+        ),
       );
       return;
     }
+
     setState(() {
-      buttonState += 1;
+      isUpdatingStatus = true;
     });
+
+    String apiStatus = 'accepted';
+    if (buttonState == 1) {
+      apiStatus = 'travelling';
+    }
+
+    try {
+      if (widget.orderData.pickupId != null) {
+        final response = await ApiClient.instance.post(
+          'update-pickup-status/',
+          data: {'pickup_id': widget.orderData.pickupId, 'status': apiStatus},
+        );
+
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          setState(() {
+            buttonState += 1;
+            isUpdatingStatus = false;
+          });
+        } else {
+          throw Exception('Server error: ${response.statusCode}');
+        }
+      } else {
+        setState(() {
+          buttonState += 1;
+          isUpdatingStatus = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        isUpdatingStatus = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update status on server: $e'),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   String _sanitizePhone(String phone) =>
@@ -446,16 +505,23 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Future<void> _launch(String urlString) async {
     final Uri url = Uri.parse(urlString);
     try {
-      final launched = await launchUrl(url, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
       if (!launched && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open the app for this action.')),
+          const SnackBar(
+            content: Text('Could not open the app for this action.'),
+          ),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open the app for this action.')),
+          const SnackBar(
+            content: Text('Could not open the app for this action.'),
+          ),
         );
       }
     }
@@ -494,7 +560,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         elevation: 0,
         title: const Text(
           "Update Status",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Color(0xFF1E713D)),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 22,
+            color: Color(0xFF1E713D),
+          ),
         ),
         iconTheme: const IconThemeData(color: Color(0xFF1E713D), size: 24),
       ),
@@ -507,10 +577,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFE8F5E9),
-                    Color(0xFFFCFDFD),
-                  ],
+                  colors: [Color(0xFFE8F5E9), Color(0xFFFCFDFD)],
                 ),
               ),
             ),
@@ -550,7 +617,40 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   children: [
                     // TIMELINE / STEPPER INDICATOR
                     _buildTimeline(),
-                    
+
+                    const SizedBox(height: 10),
+                    // Navigate Button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  NavigationScreen(order: order),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.explore_outlined, size: 20),
+                        label: const Text(
+                          "Start Navigation",
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1E713D),
+                          foregroundColor: Colors.white,
+                          elevation: 2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 10),
 
                     // ORDER CARD
@@ -602,9 +702,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                 ],
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: _getStatusColor(buttonState).withOpacity(0.1),
+                                  color: _getStatusColor(
+                                    buttonState,
+                                  ).withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -618,13 +723,31 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               ),
                             ],
                           ),
-                          const Divider(height: 32, thickness: 1, color: Color(0xFFF1F8F3)),
-                          
-                          _buildDetailRow(Icons.person_outline, "Customer Name", order.name),
+                          const Divider(
+                            height: 32,
+                            thickness: 1,
+                            color: Color(0xFFF1F8F3),
+                          ),
+
+                          _buildDetailRow(
+                            Icons.person_outline,
+                            "Customer Name",
+                            order.name,
+                          ),
                           const SizedBox(height: 16),
-                          _buildDetailRow(Icons.map_outlined, "Delivery Address", fullAddress.isNotEmpty ? fullAddress : "No Address Provided"),
+                          _buildDetailRow(
+                            Icons.map_outlined,
+                            "Delivery Address",
+                            fullAddress.isNotEmpty
+                                ? fullAddress
+                                : "No Address Provided",
+                          ),
                           const SizedBox(height: 16),
-                          _buildDetailRow(Icons.tag_rounded, "Landmark / Ward", order.ward),
+                          _buildDetailRow(
+                            Icons.tag_rounded,
+                            "Landmark / Ward",
+                            order.ward,
+                          ),
                           const SizedBox(height: 16),
                           _buildDetailRow(
                             Icons.shopping_bag_outlined,
@@ -632,31 +755,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             "${order.itemsDescription}  •  ${order.numberOfBags} bag(s)",
                           ),
                           const SizedBox(height: 16),
-                          _buildDetailRow(Icons.phone_android_rounded, "Phone Number", order.contactNumber),
-                          
-                          const SizedBox(height: 24),
-                          
-                          // Navigate Button
-                          SizedBox(
-                            width: double.infinity,
-                            height: 52,
-                            child: ElevatedButton.icon(
-                              onPressed: () => safelyLaunchNavigation(fullAddress),
-                              icon: const Icon(Icons.explore_outlined, size: 20),
-                              label: const Text(
-                                "Start Navigation",
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF1E713D),
-                                foregroundColor: Colors.white,
-                                elevation: 2,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                            ),
+                          _buildDetailRow(
+                            Icons.phone_android_rounded,
+                            "Phone Number",
+                            order.contactNumber,
                           ),
+
+                          const SizedBox(height: 24),
                         ],
                       ),
                     ),
@@ -677,11 +782,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                 onTap: () {
                                   if (!order.hasValidPhone) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('No valid phone number for WhatsApp.')),
+                                      const SnackBar(
+                                        content: Text(
+                                          'No valid phone number for WhatsApp.',
+                                        ),
+                                      ),
                                     );
                                     return;
                                   }
-                                  _launch("https://wa.me/${_sanitizePhone(order.contactNumber)}");
+                                  _launch(
+                                    "https://wa.me/${_sanitizePhone(order.contactNumber)}",
+                                  );
                                 },
                               ),
                             ),
@@ -692,71 +803,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                 label: "Call Customer",
                                 icon: Icons.call,
                                 color: const Color(0xFF007AFF),
-                                onTap: () => safelyLaunchCall(order.contactNumber),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        
-                        // Main State Button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 54,
-                          child: ElevatedButton(
-                            onPressed: handleButtonTap,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: getButtonColor(),
-                              foregroundColor: Colors.white,
-                              elevation: 3,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(_getButtonIcon(buttonState), size: 20),
-                                const SizedBox(width: 8),
-                                Text(
-                                  getButtonText(),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            TextButton.icon(
-                              onPressed: () => _openRescheduleSheet(context),
-                              icon: const Icon(Icons.calendar_today_rounded, color: Colors.orangeAccent, size: 18),
-                              label: const Text(
-                                "Reschedule",
-                                style: TextStyle(
-                                  color: Colors.orangeAccent,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            TextButton.icon(
-                              onPressed: () => _openCancelSheet(context),
-                              icon: const Icon(Icons.cancel_outlined, color: Colors.redAccent, size: 18),
-                              label: const Text(
-                                "Cancel",
-                                style: TextStyle(
-                                  color: Colors.redAccent,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                onTap: () =>
+                                    safelyLaunchCall(order.contactNumber),
                               ),
                             ),
                           ],
@@ -770,7 +818,146 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNavBar(context),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Main Action Button (Reached Location / accept / start travel)
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: isUpdatingStatus ? null : handleButtonTap,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: getButtonColor(),
+                  foregroundColor: Colors.white,
+                  elevation: 1,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: isUpdatingStatus
+                    ? const SizedBox(
+                        height: 24,
+                        width: 24,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _getButtonIcon(buttonState),
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            getButtonText(),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Reschedule & Cancel buttons
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _openRescheduleSheet(context),
+                  icon: const Icon(
+                    Icons.calendar_today_rounded,
+                    color: Colors.orangeAccent,
+                    size: 16,
+                  ),
+                  label: const Text(
+                    "Reschedule",
+                    style: TextStyle(
+                      color: Colors.orangeAccent,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => _openCancelSheet(context),
+                  icon: const Icon(
+                    Icons.cancel_outlined,
+                    color: Colors.redAccent,
+                    size: 16,
+                  ),
+                  label: const Text(
+                    "Cancel",
+                    style: TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+
+            // Home button link (simplified)
+            GestureDetector(
+              onTap: () {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CollectorScreen(),
+                  ),
+                  (route) => false,
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.home_rounded,
+                      color: Colors.grey.shade600,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      "Home",
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -804,31 +991,33 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Widget _buildStep(int stepIndex, String title, IconData icon) {
     final bool isActive = buttonState >= stepIndex;
     final bool isCurrent = buttonState == stepIndex;
-    
+
     return Expanded(
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: isCurrent 
+              color: isCurrent
                   ? const Color(0xFF1E713D)
-                  : isActive 
-                      ? const Color(0xFFE8F5E9)
-                      : Colors.grey.shade50,
+                  : isActive
+                  ? const Color(0xFFE8F5E9)
+                  : Colors.grey.shade50,
               shape: BoxShape.circle,
               border: Border.all(
-                color: isActive ? const Color(0xFF1E713D) : Colors.grey.shade300,
+                color: isActive
+                    ? const Color(0xFF1E713D)
+                    : Colors.grey.shade300,
                 width: 1.5,
               ),
             ),
             child: Icon(
               icon,
-              color: isCurrent 
-                  ? Colors.white 
-                  : isActive 
-                      ? const Color(0xFF1E713D)
-                      : Colors.grey.shade400,
+              color: isCurrent
+                  ? Colors.white
+                  : isActive
+                  ? const Color(0xFF1E713D)
+                  : Colors.grey.shade400,
               size: 20,
             ),
           ),
@@ -908,10 +1097,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           height: 52,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: color.withOpacity(0.2),
-              width: 1.5,
-            ),
+            border: Border.all(color: color.withOpacity(0.2), width: 1.5),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -924,76 +1110,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   color: color,
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBottomNavBar(BuildContext context, {bool isHomeActive = false}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Container(
-          height: 60,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              GestureDetector(
-                onTap: () {
-                  if (!isHomeActive) {
-                    Navigator.pushAndRemoveUntil(
-                      context,
-                      MaterialPageRoute(builder: (_) => const CollectorScreen()),
-                      (route) => false,
-                    );
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isHomeActive 
-                        ? const Color(0xFF1E713D).withOpacity(0.1) 
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.home_rounded,
-                        color: isHomeActive 
-                            ? const Color(0xFF1E713D) 
-                            : Colors.grey.shade500,
-                        size: 24,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        "Home",
-                        style: TextStyle(
-                          color: isHomeActive 
-                              ? const Color(0xFF1E713D) 
-                              : Colors.grey.shade600,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ],
@@ -1022,7 +1138,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 children: [
                   const Text(
                     "Reschedule Collection",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A3D2A)),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1A3D2A),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -1057,26 +1177,43 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       }
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF4FBF4),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFC8E6C9).withOpacity(0.5), width: 1.5),
+                        border: Border.all(
+                          color: const Color(0xFFC8E6C9).withOpacity(0.5),
+                          width: 1.5,
+                        ),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.calendar_today_rounded, color: Color(0xFF1E713D), size: 20),
+                              const Icon(
+                                Icons.calendar_today_rounded,
+                                color: Color(0xFF1E713D),
+                                size: 20,
+                              ),
                               const SizedBox(width: 12),
                               Text(
                                 "${selectedDate.day}/${selectedDate.month}/${selectedDate.year}",
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1A3D2A)),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1A3D2A),
+                                ),
                               ),
                             ],
                           ),
-                          const Icon(Icons.edit_calendar_rounded, color: Color(0xFF1E713D)),
+                          const Icon(
+                            Icons.edit_calendar_rounded,
+                            color: Color(0xFF1E713D),
+                          ),
                         ],
                       ),
                     ),
@@ -1090,14 +1227,18 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         Navigator.pop(sheetContext);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text("Collection rescheduled to ${selectedDate.day}/${selectedDate.month}/${selectedDate.year}"),
+                            content: Text(
+                              "Collection rescheduled to ${selectedDate.day}/${selectedDate.month}/${selectedDate.year}",
+                            ),
                             backgroundColor: const Color(0xFF1E713D),
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
                         Navigator.pushReplacement(
                           context,
-                          MaterialPageRoute(builder: (_) => const CollectorScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const CollectorScreen(),
+                          ),
                         );
                       },
                       style: ElevatedButton.styleFrom(
@@ -1109,7 +1250,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ),
                       child: const Text(
                         "Confirm Reschedule",
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
                       ),
                     ),
                   ),
@@ -1142,7 +1286,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 children: [
                   const Text(
                     "Cancel Collection",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A3D2A)),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1A3D2A),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   const Text(
@@ -1175,19 +1323,57 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: () {
+                      onPressed: () async {
                         Navigator.pop(sheetContext);
+
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text("Collection cancelled: $selectedReason"),
-                            backgroundColor: Colors.redAccent,
+                          const SnackBar(
+                            content: Text("Cancelling collection on server..."),
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(builder: (_) => const CollectorScreen()),
-                        );
+
+                        try {
+                          if (widget.orderData.pickupId != null) {
+                            await ApiClient.instance.post(
+                              'update-pickup-status/',
+                              data: {
+                                'pickup_id': widget.orderData.pickupId,
+                                'status': 'cancelled',
+                              },
+                            );
+                          }
+
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  "Collection cancelled: $selectedReason",
+                                ),
+                                backgroundColor: Colors.redAccent,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const CollectorScreen(),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text("Failed to cancel on server: $e"),
+                                backgroundColor: Colors.red,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.redAccent,
@@ -1198,7 +1384,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ),
                       child: const Text(
                         "Submit",
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
                       ),
                     ),
                   ),
@@ -1222,10 +1411,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFFFFEBEE).withOpacity(0.3) : const Color(0xFFF5F5F5),
+        color: isSelected
+            ? const Color(0xFFFFEBEE).withOpacity(0.3)
+            : const Color(0xFFF5F5F5),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isSelected ? Colors.redAccent.withOpacity(0.5) : Colors.transparent,
+          color: isSelected
+              ? Colors.redAccent.withOpacity(0.5)
+              : Colors.transparent,
           width: 1.5,
         ),
       ),
@@ -1234,7 +1427,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           title,
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: isSelected ? const Color(0xFFC62828) : const Color(0xFF1A3D2A),
+            color: isSelected
+                ? const Color(0xFFC62828)
+                : const Color(0xFF1A3D2A),
             fontSize: 14,
           ),
         ),

@@ -21,7 +21,20 @@ class _SplashScreenAuthState extends State<SplashScreenAuth> {
     // Add a slight delay for splash screen visibility
     await Future.delayed(const Duration(seconds: 2));
     
-    final token = await SecureStorageService.getToken();
+    String? token;
+    try {
+      token = await SecureStorageService.getToken();
+    } catch (e, stack) {
+      debugPrint("Error reading token from secure storage: $e");
+      debugPrint("$stack");
+      // If secure storage fails (e.g. key decryption issues on Android),
+      // we clear it to reset the state and let the user log in again.
+      try {
+        await SecureStorageService.clearAll();
+      } catch (clearError) {
+        debugPrint("Error clearing secure storage: $clearError");
+      }
+    }
     
     if (!mounted) return;
 

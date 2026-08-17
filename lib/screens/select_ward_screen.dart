@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:suchigo_collector/screens/order_screen.dart';
 import 'package:suchigo_collector/screens/collector_screen.dart';
+import 'package:suchigo_collector/services/api_client.dart';
+import 'package:suchigo_collector/services/secure_storage_serive.dart';
+import 'package:dio/dio.dart';
 
 class SelectWardScreen extends StatefulWidget {
   const SelectWardScreen({super.key});
@@ -14,28 +17,178 @@ class _SelectWardScreenState extends State<SelectWardScreen> {
   TextEditingController searchController = TextEditingController();
   String userLocation = "Fetching location...";
 
-  List<Map<String, dynamic>> wards = [
-    {"name": "RAJAGIRI", "red": 1, "black": 0},
-    {"name": "NORTH KALAMASSERY", "red": 0, "black": 1},
-    {"name": "H M T JUNCTION", "red": 1, "black": 0},
-    {"name": "ROCKWELL", "red": 0, "black": 1},
-    {"name": "VIDAKKUZHA", "red": 0, "black": 1},
-    {"name": "PIPELINE", "red": 0, "black": 1},
-    {"name": "THEVAKKAL", "red": 0, "black": 1},
-    {"name": "PULIYAMPURAM", "red": 0, "black": 3},
-  ];
-
+  List<Map<String, dynamic>> wards = [];
   List<Map<String, dynamic>> filteredWards = [];
+  bool isLoading = true;
+  String errorMessage = '';
 
   @override
   void initState() {
     super.initState();
-    filteredWards = wards;
     getLocation();
+    fetchWardsData();
 
     searchController.addListener(() {
       filterWards();
     });
+  }
+
+  Future<void> fetchWardsData() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = '';
+    });
+
+    try {
+      int localBodyId = await SecureStorageService.getLocalBodyId() ?? 13; // default Kalamassery
+      String? savedWardName = await SecureStorageService.getWardName();
+      if (savedWardName != null) {
+        savedWardName = savedWardName.trim().toLowerCase();
+      }
+      
+      // Fetch wards from API
+      final wardsResponse = await ApiClient.instance.get(
+        'wards/?local_body_id=$localBodyId',
+        options: Options(extra: {'noAuth': true}),
+      );
+
+      // Fetch locations/pickups from API
+      final pickupsResponse = await ApiClient.instance.get('locations/');
+
+      final List<dynamic> wardsJson = wardsResponse.data is List ? wardsResponse.data : [];
+      final List<dynamic> pickupsJson = pickupsResponse.data is List 
+          ? pickupsResponse.data 
+          : (pickupsResponse.data is Map && pickupsResponse.data['results'] is List)
+              ? pickupsResponse.data['results'] as List<dynamic>
+              : [];
+
+      // Parse pickups into dynamic list
+      final List<Map<String, dynamic>> pickupsList = pickupsJson
+          .whereType<Map<String, dynamic>>()
+          .toList();
+
+      List<Map<String, dynamic>> resolvedWards = [];
+
+      if (wardsJson.isNotEmpty) {
+        for (var w in wardsJson) {
+          final String wardName = (w['ward_name'] ?? '').toString();
+          final int wardNum = w['ward_number'] ?? 0;
+          final String displayName = wardNum > 0 ? "$wardNum - $wardName" : wardName;
+
+          if (wardName.isEmpty) continue;
+
+          // If the collector has a saved ward, filter to only show that ward
+          if (savedWardName != null && savedWardName.isNotEmpty) {
+            final String normalizedWardName = wardName.trim().toLowerCase();
+            final String normalizedDisplayName = displayName.trim().toLowerCase();
+            final String normalizedWardNum = wardNum.toString().trim();
+            if (normalizedWardName != savedWardName && 
+                normalizedDisplayName != savedWardName &&
+                normalizedWardNum != savedWardName) {
+              continue; // Skip wards that do not match the collector's selected ward
+            }
+          }
+
+          // Count pickups in this ward (case insensitive check)
+          int pending = 0;
+          int completed = 0;
+
+          for (var p in pickupsList) {
+            final String pickupWard = (p['ward'] ?? '').toString().trim().toLowerCase();
+            // Match against wardName, displayName, or number
+            if (pickupWard == wardName.toLowerCase() || 
+                pickupWard == displayName.toLowerCase() ||
+                pickupWard == wardNum.toString()) {
+              final String status = (p['status'] ?? 'pending').toString().toLowerCase();
+              if (status == 'completed' || status == 'success') {
+                completed++;
+              } else {
+                pending++;
+              }
+            }
+          }
+
+          resolvedWards.add({
+            "name": displayName,
+            "ward_value": wardName, // Keep raw ward value to filter by
+            "red": pending,
+            "black": completed,
+          });
+        }
+      }
+
+      // If resolvedWards is empty, extract unique wards directly from active pickups
+      if (resolvedWards.isEmpty && pickupsList.isNotEmpty) {
+        final Map<String, List<Map<String, dynamic>>> grouped = {};
+        for (var p in pickupsList) {
+          final String wName = (p['ward'] ?? '').toString().trim();
+          if (wName.isNotEmpty) {
+            if (savedWardName != null && savedWardName.isNotEmpty) {
+              if (wName.toLowerCase() != savedWardName) {
+                continue; // Skip if it doesn't match selected ward
+              }
+            }
+            grouped.putIfAbsent(wName, () => []).add(p);
+          }
+        }
+
+        grouped.forEach((wName, list) {
+          int pending = 0;
+          int completed = 0;
+          for (var p in list) {
+            final String status = (p['status'] ?? 'pending').toString().toLowerCase();
+            if (status == 'completed' || status == 'success') {
+              completed++;
+            } else {
+              pending++;
+            }
+          }
+          resolvedWards.add({
+            "name": wName,
+            "ward_value": wName,
+            "red": pending,
+            "black": completed,
+          });
+        });
+      }
+
+      // Fallback to mock data if absolutely everything is empty
+      if (resolvedWards.isEmpty) {
+        resolvedWards = [
+          {"name": "RAJAGIRI", "ward_value": "RAJAGIRI", "red": 1, "black": 0},
+          {"name": "NORTH KALAMASSERY", "ward_value": "NORTH KALAMASSERY", "red": 0, "black": 1},
+          {"name": "H M T JUNCTION", "ward_value": "H M T JUNCTION", "red": 1, "black": 0},
+          {"name": "ROCKWELL", "ward_value": "ROCKWELL", "red": 0, "black": 1},
+          {"name": "VIDAKKUZHA", "ward_value": "VIDAKKUZHA", "red": 0, "black": 1},
+          {"name": "PIPELINE", "ward_value": "PIPELINE", "red": 0, "black": 1},
+          {"name": "THEVAKKAL", "ward_value": "THEVAKKAL", "red": 0, "black": 1},
+          {"name": "PULIYAMPURAM", "ward_value": "PULIYAMPURAM", "red": 0, "black": 3},
+        ];
+      }
+
+      setState(() {
+        wards = resolvedWards;
+        filteredWards = resolvedWards;
+        isLoading = false;
+      });
+    } catch (e) {
+      debugPrint("Error fetching select ward details: $e");
+      final fallback = [
+        {"name": "RAJAGIRI", "ward_value": "RAJAGIRI", "red": 1, "black": 0},
+        {"name": "NORTH KALAMASSERY", "ward_value": "NORTH KALAMASSERY", "red": 0, "black": 1},
+        {"name": "H M T JUNCTION", "ward_value": "H M T JUNCTION", "red": 1, "black": 0},
+        {"name": "ROCKWELL", "ward_value": "ROCKWELL", "red": 0, "black": 1},
+        {"name": "VIDAKKUZHA", "ward_value": "VIDAKKUZHA", "red": 0, "black": 1},
+        {"name": "PIPELINE", "ward_value": "PIPELINE", "red": 0, "black": 1},
+        {"name": "THEVAKKAL", "ward_value": "THEVAKKAL", "red": 0, "black": 1},
+        {"name": "PULIYAMPURAM", "ward_value": "PULIYAMPURAM", "red": 0, "black": 3},
+      ];
+      setState(() {
+        wards = fallback;
+        filteredWards = fallback;
+        isLoading = false;
+      });
+    }
   }
 
   void filterWards() {
@@ -332,14 +485,20 @@ class _SelectWardScreenState extends State<SelectWardScreen> {
 
                         // WARD LIST
                         Expanded(
-                          child: ListView.builder(
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: filteredWards.length,
-                            itemBuilder: (context, i) {
-                              var w = filteredWards[i];
-                              return wardTile(index: i + 1, data: w);
-                            },
-                          ),
+                          child: isLoading
+                              ? const Center(
+                                  child: CircularProgressIndicator(
+                                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF1E713D)),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  physics: const BouncingScrollPhysics(),
+                                  itemCount: filteredWards.length,
+                                  itemBuilder: (context, i) {
+                                    var w = filteredWards[i];
+                                    return wardTile(index: i + 1, data: w);
+                                  },
+                                ),
                         ),
                       ],
                     ),
@@ -381,7 +540,11 @@ class _SelectWardScreenState extends State<SelectWardScreen> {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const OrdersScreen()),
+              MaterialPageRoute(
+                builder: (context) => OrdersScreen(
+                  wardFilter: (data['ward_value'] ?? data['name']).toString(),
+                ),
+              ),
             );
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(

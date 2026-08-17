@@ -4,11 +4,13 @@ import 'package:suchigo_collector/screens/collector_screen.dart';
 class PaymentSuccessScreen extends StatefulWidget {
   final double amount;
   final String disposalPlace;
+  final double walletRedeemed;
 
   const PaymentSuccessScreen({
     super.key,
     required this.amount,
     required this.disposalPlace,
+    this.walletRedeemed = 0.0,
   });
 
   @override
@@ -164,6 +166,10 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen> with Ticker
                             children: [
                               _buildDetailRow("Disposal Site", widget.disposalPlace),
                               const Divider(height: 20, color: Colors.white24, thickness: 1),
+                              if (widget.walletRedeemed > 0) ...[
+                                _buildDetailRow("Wallet Redeemed", "₹${widget.walletRedeemed.toStringAsFixed(2)}"),
+                                const Divider(height: 20, color: Colors.white24, thickness: 1),
+                              ],
                               _buildDetailRow("Transaction Status", "Completed"),
                               const Divider(height: 20, color: Colors.white24, thickness: 1),
                               _buildDetailRow("Date & Time", _getFormattedDateTime()),

@@ -4,6 +4,8 @@ import 'package:suchigo_collector/screens/select_ward_screen.dart';
 import 'package:suchigo_collector/provider/collector_provider.dart';
 import 'package:suchigo_collector/screens/welcome_screen.dart';
 import 'package:suchigo_collector/services/secure_storage_serive.dart';
+import 'package:suchigo_collector/services/api_client.dart';
+import 'package:suchigo_collector/screens/collection_history_screen.dart';
 
 class CollectorScreen extends StatefulWidget {
   const CollectorScreen({super.key});
@@ -13,34 +15,107 @@ class CollectorScreen extends StatefulWidget {
 }
 
 class _CollectorScreenState extends State<CollectorScreen> {
+  String assignedVehicleName = "HF 100";
+  String assignedVehicleNo = "KL 07 DB 3592";
+  int assignedBagCount = 0;
+  bool isLoadingVehicle = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final provider = context.read<CollectorProvider>();
-      provider.fetchCollectorData().then((_) {
-        if (mounted) {
-          provider.nameController.addListener(_rebuild);
-          provider.dhLocalbodyController.addListener(_rebuild);
-          provider.wardController.addListener(_rebuild);
-        }
-      });
+      context.read<CollectorProvider>().fetchCollectorData();
+      _loadVehicle();
     });
   }
 
-  void _rebuild() {
-    if (mounted) {
-      setState(() {});
-    }
-  }
+  Future<void> _loadVehicle() async {
+    if (!mounted) return;
+    setState(() {
+      isLoadingVehicle = true;
+    });
+    try {
+      final phone = await SecureStorageService.getPhoneNumber() ?? "";
+      final username = await SecureStorageService.getUsername() ?? "";
 
-  @override
-  void dispose() {
-    final provider = context.read<CollectorProvider>();
-    provider.nameController.removeListener(_rebuild);
-    provider.dhLocalbodyController.removeListener(_rebuild);
-    provider.wardController.removeListener(_rebuild);
-    super.dispose();
+      // 1. Fetch dynamic collector ID from collectors list
+      int? collectorId = await SecureStorageService.getCollectorId();
+      if (collectorId == null) {
+        final collRes = await ApiClient.instance.get('admin/collectors/');
+        if (collRes.statusCode == 200 && collRes.data is List) {
+          final List list = collRes.data;
+          final match = list.firstWhere(
+            (c) => (c['phone']?.toString() == phone && phone.isNotEmpty) ||
+                   (c['username']?.toString().toLowerCase() == username.toLowerCase() && username.isNotEmpty),
+            orElse: () => null,
+          );
+          if (match != null) {
+            collectorId = match['id'];
+            if (collectorId != null) {
+              await SecureStorageService.saveCollectorId(collectorId);
+            }
+          }
+        }
+      }
+
+      // If we resolved a collectorId, query the vehicle & bag status APIs
+      if (collectorId != null) {
+        // 2. Fetch live vehicle details
+        try {
+          final vehicleRes = await ApiClient.instance.get('collector/vehicle/?collector_id=$collectorId');
+          if (vehicleRes.statusCode == 200 && vehicleRes.data != null) {
+            final data = vehicleRes.data;
+            final vName = data['vehicle_name']?.toString() ?? "";
+            final vNo = data['vehicle_number']?.toString() ?? "";
+            if (vName.isNotEmpty) {
+              setState(() {
+                assignedVehicleName = vName;
+                assignedVehicleNo = vNo;
+              });
+              if (phone.isNotEmpty) {
+                await SecureStorageService.saveAssignedVehicle(phone, vName, vNo);
+              }
+            }
+          }
+        } catch (e) {
+          debugPrint("Failed to fetch live vehicle from API: $e");
+        }
+
+        // 3. Fetch live bag status
+        try {
+          final bagRes = await ApiClient.instance.get('collector/bag-status/?collector_id=$collectorId');
+          if (bagRes.statusCode == 200 && bagRes.data != null) {
+            final data = bagRes.data;
+            final count = int.tryParse(data['bag_count']?.toString() ?? '0') ?? 0;
+            setState(() {
+              assignedBagCount = count;
+            });
+          }
+        } catch (e) {
+          debugPrint("Failed to fetch live bag status from API: $e");
+        }
+      } else {
+        // Local storage fallback for vehicle name if offline / collectorId not resolved
+        if (phone.isNotEmpty) {
+          final vName = await SecureStorageService.getAssignedVehicleName(phone);
+          final vNo = await SecureStorageService.getAssignedVehicleNo(phone);
+          if (vName != null && vName.isNotEmpty) {
+            setState(() {
+              assignedVehicleName = vName;
+              assignedVehicleNo = vNo ?? "";
+            });
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint("Error loading assigned vehicle in CollectorScreen: $e");
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoadingVehicle = false;
+        });
+      }
+    }
   }
 
   @override
@@ -177,6 +252,8 @@ class _CollectorScreenState extends State<CollectorScreen> {
                                     if (confirm == true) {
                                       await SecureStorageService.clearAll();
                                       if (mounted) {
+                                        // Reset collector console state
+                                        Provider.of<CollectorProvider>(context, listen: false).clearData();
                                         Navigator.pushAndRemoveUntil(
                                           context,
                                           MaterialPageRoute(
@@ -244,35 +321,14 @@ class _CollectorScreenState extends State<CollectorScreen> {
                           onHistoryTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => Scaffold(
-                                appBar: AppBar(
-                                  title: const Text('Sanitary History'),
-                                ),
-                                body: const Center(
-                                  child: Text(
-                                    'History of sanitary collections',
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          onReportTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => Scaffold(
-                                appBar: AppBar(
-                                  title: const Text('Sanitary Report'),
-                                ),
-                                body: const Center(
-                                  child: Text(
-                                    'Reports on sanitary collections',
-                                  ),
-                                ),
+                              builder: (_) => const CollectionHistoryScreen(
+                                reportType: "Sanitary",
+                                initialIndex: 2,
                               ),
                             ),
                           ),
                         ),
-
+ 
                         // Scrap Orders Section
                         _buildOperationsSection(
                           context: context,
@@ -291,26 +347,9 @@ class _CollectorScreenState extends State<CollectorScreen> {
                           onHistoryTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => Scaffold(
-                                appBar: AppBar(
-                                  title: const Text('Scrap History'),
-                                ),
-                                body: const Center(
-                                  child: Text('History of scrap collections'),
-                                ),
-                              ),
-                            ),
-                          ),
-                          onReportTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => Scaffold(
-                                appBar: AppBar(
-                                  title: const Text('Scrap Report'),
-                                ),
-                                body: const Center(
-                                  child: Text('Reports on scrap collections'),
-                                ),
+                              builder: (_) => const CollectionHistoryScreen(
+                                reportType: "Scrap",
+                                initialIndex: 2,
                               ),
                             ),
                           ),
@@ -333,29 +372,33 @@ class _CollectorScreenState extends State<CollectorScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Welcome Back,",
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey.shade600,
-                  letterSpacing: 0.5,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Welcome Back,",
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade600,
+                    letterSpacing: 0.5,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                name.isNotEmpty ? name : "Collector Node",
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E713D),
-                  letterSpacing: -0.5,
+                const SizedBox(height: 2),
+                Text(
+                  name.isNotEmpty ? name : "Collector Node",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1E713D),
+                    letterSpacing: -0.5,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -444,35 +487,13 @@ class _CollectorScreenState extends State<CollectorScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          _buildFieldRow(
-            icon: Icons.person_outline,
-            label: "Collector Name",
-            child: TextField(
-              controller: provider.nameController,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: Color(0xFF1A3D2A),
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: "Enter full name",
-                hintStyle: TextStyle(
-                  color: Colors.grey.shade400,
-                  fontWeight: FontWeight.normal,
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 6),
-              ),
-            ),
-          ),
-          const Divider(height: 24, thickness: 1, color: Color(0xFFF1F8F3)),
+
           _buildFieldRow(
             icon: Icons.map_outlined,
             label: "District",
             child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: provider.selectedDhDistrict,
+              child: DropdownButton<int>(
+                value: provider.selectedDistrictId,
                 isExpanded: true,
                 icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
                 hint: Text(
@@ -488,10 +509,15 @@ class _CollectorScreenState extends State<CollectorScreen> {
                   color: Color(0xFF1A3D2A),
                   fontSize: 15,
                 ),
-                items: provider.districts.map((String val) {
-                  return DropdownMenuItem<String>(value: val, child: Text(val));
+                items: provider.districtsList.map((dynamic dist) {
+                  final int id = dist['id'] ?? 0;
+                  final String name = dist['name'] ?? 'Unknown';
+                  return DropdownMenuItem<int>(
+                    value: id,
+                    child: Text(name),
+                  );
                 }).toList(),
-                onChanged: provider.updateDhDistrict,
+                onChanged: provider.updateSelectedDistrict,
               ),
             ),
           ),
@@ -499,22 +525,37 @@ class _CollectorScreenState extends State<CollectorScreen> {
           _buildFieldRow(
             icon: Icons.business_outlined,
             label: "Localbody",
-            child: TextField(
-              controller: provider.dhLocalbodyController,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: Color(0xFF1A3D2A),
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: "Enter localbody name",
-                hintStyle: TextStyle(
-                  color: Colors.grey.shade400,
-                  fontWeight: FontWeight.normal,
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                value: provider.selectedLocalBodyId,
+                isExpanded: true,
+                icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
+                hint: Text(
+                  provider.selectedDistrictId == null 
+                      ? "Select District first" 
+                      : "Select Local Body",
+                  style: TextStyle(
+                    color: Colors.grey.shade400,
+                    fontSize: 15,
+                    fontWeight: FontWeight.normal,
+                  ),
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A3D2A),
+                  fontSize: 15,
+                ),
+                items: provider.localBodiesList.map((dynamic lb) {
+                  final int id = lb['id'] ?? 0;
+                  final String name = lb['name'] ?? '';
+                  return DropdownMenuItem<int>(
+                    value: id,
+                    child: Text(name),
+                  );
+                }).toList(),
+                onChanged: provider.selectedDistrictId == null 
+                    ? null 
+                    : provider.updateSelectedLocalBody,
               ),
             ),
           ),
@@ -522,22 +563,72 @@ class _CollectorScreenState extends State<CollectorScreen> {
           _buildFieldRow(
             icon: Icons.pin_drop_outlined,
             label: "Ward Details",
-            child: TextField(
-              controller: provider.wardController,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: Color(0xFF1A3D2A),
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: "Enter ward number/name",
-                hintStyle: TextStyle(
-                  color: Colors.grey.shade400,
-                  fontWeight: FontWeight.normal,
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                value: provider.selectedWardId,
+                isExpanded: true,
+                icon: const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
+                hint: Text(
+                  provider.selectedLocalBodyId == null 
+                      ? "Select Local Body first" 
+                      : "Select Ward",
+                  style: TextStyle(
+                    color: Colors.grey.shade400,
+                    fontSize: 15,
+                    fontWeight: FontWeight.normal,
+                  ),
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A3D2A),
+                  fontSize: 15,
+                ),
+                items: provider.wardsList.map((dynamic w) {
+                  final int id = w['id'] ?? 0;
+                  final int wardNum = w['ward_number'] ?? 0;
+                  final String name = w['ward_name'] ?? 'Unknown';
+                  return DropdownMenuItem<int>(
+                    value: id,
+                    child: Text("$wardNum - $name"),
+                  );
+                }).toList(),
+                onChanged: provider.selectedLocalBodyId == null 
+                    ? null 
+                    : provider.updateSelectedWard,
+              ),
+            ),
+          ),
+          const Divider(height: 24, thickness: 1, color: Color(0xFFF1F8F3)),
+          _buildFieldRow(
+            icon: Icons.local_shipping_outlined,
+            label: "Assigned Vehicle",
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                assignedVehicleNo.isNotEmpty
+                    ? "$assignedVehicleName ($assignedVehicleNo)"
+                    : assignedVehicleName,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A3D2A),
+                  fontSize: 15,
+                ),
+              ),
+            ),
+          ),
+          const Divider(height: 24, thickness: 1, color: Color(0xFFF1F8F3)),
+          _buildFieldRow(
+            icon: Icons.shopping_bag_outlined,
+            label: "Bags Available",
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                "$assignedBagCount Bags",
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E713D),
+                  fontSize: 15,
+                ),
               ),
             ),
           ),
@@ -644,7 +735,6 @@ class _CollectorScreenState extends State<CollectorScreen> {
     required Color accentColor,
     required VoidCallback onOrdersTap,
     required VoidCallback onHistoryTap,
-    required VoidCallback onReportTap,
   }) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -742,68 +832,55 @@ class _CollectorScreenState extends State<CollectorScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _buildSecondaryButton(
-                  title: "History",
-                  icon: Icons.history_rounded,
-                  onTap: onHistoryTap,
-                  accentColor: primaryColor,
+          // Secondary Action: View History (Outlined, Full Width)
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onHistoryTap,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 16,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: primaryColor.withOpacity(0.4), width: 1.5),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.history_rounded,
+                      color: primaryColor,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      "View Collection History",
+                      style: TextStyle(
+                        color: primaryColor,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      color: primaryColor,
+                      size: 14,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildSecondaryButton(
-                  title: "Reports",
-                  icon: Icons.analytics_rounded,
-                  onTap: onReportTap,
-                  accentColor: primaryColor,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSecondaryButton({
-    required String title,
-    required IconData icon,
-    required VoidCallback onTap,
-    required Color accentColor,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: accentColor.withOpacity(0.2), width: 1.5),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: accentColor, size: 18),
-              const SizedBox(width: 6),
-              Text(
-                title,
-                style: TextStyle(
-                  color: accentColor,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+
 
   Widget _buildBottomNavBar(BuildContext context, {bool isHomeActive = false}) {
     return Container(

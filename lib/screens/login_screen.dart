@@ -12,14 +12,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:suchigo_collector/screens/collector_screen.dart';
-import 'package:suchigo_collector/screens/register_screen.dart';
-
-// import 'package:suchigo_collector_app/provider/profile_provider.dart';
+import 'package:suchigo_collector/provider/collector_provider.dart';
+import 'package:suchigo_collector/screens/admin_dashboard_screen.dart';
 import '../provider/login_provider.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({Key? key}) : super(key: key);
-  //
+  
   @override
   State<LoginScreen> createState() => _LoginPageState();
 }
@@ -30,6 +29,7 @@ class _LoginPageState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
   bool _isButtonActive = false;
+  String _selectedRole = "Collector";
 
   @override
   void initState() {
@@ -59,42 +59,60 @@ class _LoginPageState extends State<LoginScreen> {
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final loginProvider = Provider.of<LoginProvider>(context, listen: false);
+    if (_selectedRole == "Admin") {
+      final user = _usernameController.text.trim().toLowerCase();
+      final pass = _passwordController.text;
+      
+      if ((user == "admin" && pass == "admin") || (user == "admin@suchigo.com" && pass == "adminpassword")) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+          (route) => false,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Invalid Admin Credentials. Hint: admin / admin'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
+    } else {
+      final loginProvider = Provider.of<LoginProvider>(context, listen: false);
 
-    final isSuccess = await loginProvider.login(
-      _usernameController.text.trim(),
-      _passwordController.text,
-    );
-
-    if (!mounted) return;
-
-    if (isSuccess) {
-      // Fetch the real profile (display_name, phone) now that we have a
-      // valid token, so HomeScreen/ProfileScreen show the correct name on
-      // first paint instead of a placeholder or stale cached value.
-      // await Provider.of<ProfileProvider>(context, listen: false).refresh();
+      final isSuccess = await loginProvider.login(
+        _usernameController.text.trim(),
+        _passwordController.text,
+      );
 
       if (!mounted) return;
 
-      // ✅ Navigate to HomeScreen and remove all previous routes
-      Navigator.of(context).pushAndRemoveUntil(
-        // MaterialPageRoute(builder: (_) => const HomeScreen()),
-        MaterialPageRoute(builder: (_) => const CollectorScreen()),
-        (route) => false,
-      );
-    } else {
-      final error = loginProvider.errorMessage ?? 'Login failed. Try again.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+      if (isSuccess) {
+        if (!mounted) return;
+
+        Provider.of<CollectorProvider>(context, listen: false).clearData();
+
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const CollectorScreen()),
+          (route) => false,
+        );
+      } else {
+        final error = loginProvider.errorMessage ?? 'Login failed. Try again.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
-        ),
-      );
-      loginProvider.clearErrorMessage();
+        );
+        loginProvider.clearErrorMessage();
+      }
     }
   }
 
@@ -117,15 +135,12 @@ class _LoginPageState extends State<LoginScreen> {
               const SizedBox(height: 10),
 
               Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 30),
-                  child: Image.asset(
-                    'assets/images/login.png',
-                    height: h * 0.35,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    alignment: Alignment.center,
-                  ),
+                child: Image.asset(
+                  'assets/images/login.png',
+                  height: h * 0.30,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.center,
                 ),
               ),
 
@@ -170,7 +185,68 @@ class _LoginPageState extends State<LoginScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 20),
+                      Container(
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(25),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _selectedRole = "Collector"),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: _selectedRole == "Collector"
+                                        ? primaryGreen
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(25),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    "Collector",
+                                    style: TextStyle(
+                                      color: _selectedRole == "Collector"
+                                          ? Colors.white
+                                          : Colors.grey.shade600,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _selectedRole = "Admin"),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: _selectedRole == "Admin"
+                                        ? primaryGreen
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(25),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    "Admin Portal",
+                                    style: TextStyle(
+                                      color: _selectedRole == "Admin"
+                                          ? Colors.white
+                                          : Colors.grey.shade600,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
 
                       TextFormField(
                         controller: _usernameController,
@@ -334,23 +410,7 @@ class _LoginPageState extends State<LoginScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 20),
 
-                      TextButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const RegisterScreen(),
-                          ),
-                        ),
-                        child: const Text(
-                          "Don't have an account? Sign Up",
-                          style: TextStyle(
-                            color: buttonGreen,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),

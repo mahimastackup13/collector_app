@@ -36,6 +36,8 @@ dependencies:
   geocoding: ^3.0.0
   flutter_launcher_icons: ^0.14.4
   cloud_functions: ^5.6.2
+  flutter_map: ^8.3.1
+  latlong2: ^0.10.1
 
 dev_dependencies:
   flutter_test:
@@ -59,10 +61,10 @@ flutter:
     - assets/images/login.png
     - assets/images/Qrcodes.png
     - assets/images/background.jpg
-    - assets/images/tree (2).png
+    - assets/images/bin_character.png
     - assets/images/waste.png
+    - assets/images/qrcodesuchigo.png
     
-  
 
     - assets/icons/fb.png
     - assets/icons/suchigologo.png

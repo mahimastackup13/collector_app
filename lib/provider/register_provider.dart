@@ -138,7 +138,7 @@ class RegisterProvider with ChangeNotifier {
   // -----------------------------------------------------------
   // 1. STATE MANAGEMENT
   // -----------------------------------------------------------
-  static const String _registerUrl = 'https://suchigoapis.pythonanywhere.com/api/register/';
+  static const String _registerUrl = 'https://suchigo.pythonanywhere.com/api/register/';
 
   String _username = ''; 
   String _firstName = ''; 
@@ -190,14 +190,6 @@ class RegisterProvider with ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    // Defensive validation check for phone format (optional but helpful)
-    if (_phone.isNotEmpty && !_phone.startsWith('+')) {
-      _isLoading = false;
-      _errorMessage = 'Phone number should include the country code, starting with "+".';
-      notifyListeners();
-      return false;
-    }
-
     try {
       final response = await http.post(
         Uri.parse(_registerUrl),
@@ -208,13 +200,13 @@ class RegisterProvider with ChangeNotifier {
           'username': _username,
           'email': _email,
           'password': _password,
-          'first_name': _firstName,
-          'last_name': _lastName,
-          'phone_number': _phone,
+          'name': '$_firstName $_lastName'.trim(),
+          'phone': _phone,
         }),
       );
 
       _isLoading = false;
+      debugPrint('[http] POST $_registerUrl -> status=${response.statusCode} body=${response.body}');
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         // Successful registration
@@ -269,6 +261,7 @@ class RegisterProvider with ChangeNotifier {
       }
     } catch (e) {
       // Handle network errors
+      debugPrint('[http] ERROR POST $_registerUrl -> error=$e');
       _isLoading = false;
       _errorMessage = 'Network error. Could not connect to the server.';
       notifyListeners();

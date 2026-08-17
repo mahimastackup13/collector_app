@@ -1,22 +1,21 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:suchigo_collector/model/order_model.dart';
 import 'package:suchigo_collector/screens/order_detail_screen.dart';
 import 'package:suchigo_collector/screens/collector_screen.dart';
+import 'package:suchigo_collector/services/api_client.dart';
 
 class OrdersScreen extends StatefulWidget {
-  const OrdersScreen({super.key});
+  final String? wardFilter;
+
+  const OrdersScreen({super.key, this.wardFilter});
 
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
 }
 
 class _OrdersScreenState extends State<OrdersScreen> {
-  static const String _apiBaseUrl =
-      'https://suchigo.pythonanywhere.com/api/locations/';
-
   final TextEditingController searchCtrl = TextEditingController();
 
   List<OrderModel> _allOrders = [];
@@ -47,14 +46,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
     });
 
     try {
-      final response = await http
-          .get(Uri.parse(_apiBaseUrl))
-          .timeout(const Duration(seconds: 15));
+      final response = await ApiClient.instance.get('locations/');
 
       if (!mounted) return;
 
-      if (response.statusCode == 200) {
-        final dynamic decoded = json.decode(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final dynamic decoded = response.data;
 
         final List<dynamic> jsonList = decoded is List
             ? decoded
@@ -69,9 +66,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
         setState(() {
           _allOrders = parsedOrders;
-          _filteredOrders = parsedOrders;
           isLoading = false;
         });
+        _applySearchFilter();
       } else {
         setState(() {
           errorMessage = 'Server error: ${response.statusCode}';
@@ -92,16 +89,30 @@ class _OrdersScreenState extends State<OrdersScreen> {
   void _applySearchFilter() {
     final query = searchCtrl.text.trim().toLowerCase();
     setState(() {
-      if (query.isEmpty) {
-        _filteredOrders = _allOrders;
-      } else {
-        _filteredOrders = _allOrders.where((order) {
+      var results = _allOrders;
+
+      // Filter by wardFilter if passed
+      if (widget.wardFilter != null && widget.wardFilter!.isNotEmpty) {
+        results = results.where((order) {
+          final wName = order.ward.toLowerCase();
+          final filter = widget.wardFilter!.toLowerCase();
+          return wName == filter || 
+                 wName.contains(filter) || 
+                 filter.contains(wName);
+        }).toList();
+      }
+
+      // Filter by query if typed
+      if (query.isNotEmpty) {
+        results = results.where((order) {
           return order.name.toLowerCase().contains(query) ||
               order.ward.toLowerCase().contains(query) ||
               order.id.toString().contains(query) ||
               order.contactNumber.toLowerCase().contains(query);
         }).toList();
       }
+
+      _filteredOrders = results;
     });
   }
 
